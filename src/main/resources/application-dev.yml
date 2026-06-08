@@ -1,0 +1,12 @@
+spring:
+  jpa:
+    show-sql: false
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+
+logging:
+  level:
+    com.example.taskman: DEBUG
+    org.springframework.security: DEBUG
+    org.flywaydb: INFO

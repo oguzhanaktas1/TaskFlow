@@ -1,0 +1,199 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           BigInt   @id @default(autoincrement())
+  email        String   @unique @db.VarChar(255)
+  passwordHash String   @map("password_hash") @db.VarChar(255)
+  fullName     String   @map("full_name") @db.VarChar(255)
+  avatarUrl    String?  @map("avatar_url") @db.VarChar(512)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  ownedWorkspaces      Workspace[]       @relation("WorkspaceOwner")
+  workspaceMemberships WorkspaceMember[]
+  createdTasks         Task[]            @relation("TaskCreator")
+  assignedTasks        Task[]            @relation("TaskAssignees")
+  comments             Comment[]
+  attachments          Attachment[]
+  notifications        Notification[]
+
+  @@map("users")
+}
+
+model Workspace {
+  id        BigInt   @id @default(autoincrement())
+  name      String   @db.VarChar(255)
+  slug      String   @unique @db.VarChar(255)
+  ownerId   BigInt   @map("owner_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  owner   User              @relation("WorkspaceOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  members WorkspaceMember[]
+  boards  Board[]
+
+  @@map("workspaces")
+}
+
+model WorkspaceMember {
+  id          BigInt   @id @default(autoincrement())
+  workspaceId BigInt   @map("workspace_id")
+  userId      BigInt   @map("user_id")
+  role        String   @default("MEMBER") @db.VarChar(20)
+  joinedAt    DateTime @default(now()) @map("joined_at")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId])
+  @@map("workspace_members")
+}
+
+model Board {
+  id          BigInt   @id @default(autoincrement())
+  workspaceId BigInt   @map("workspace_id")
+  name        String   @db.VarChar(255)
+  description String?  @db.Text
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  workspace Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  columns   BoardColumn[]
+  tasks     Task[]
+  labels    Label[]
+
+  @@map("boards")
+}
+
+model BoardColumn {
+  id        BigInt   @id @default(autoincrement())
+  boardId   BigInt   @map("board_id")
+  name      String   @db.VarChar(100)
+  position  Int
+  createdAt DateTime @default(now()) @map("created_at")
+
+  board Board  @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  tasks Task[]
+
+  @@map("board_columns")
+}
+
+model Task {
+  id          BigInt    @id @default(autoincrement())
+  columnId    BigInt    @map("column_id")
+  boardId     BigInt    @map("board_id")
+  title       String    @db.VarChar(500)
+  description String?   @db.Text
+  position    Float
+  priority    String    @default("MEDIUM") @db.VarChar(20)
+  dueDate     DateTime? @map("due_date")
+  createdById BigInt    @map("created_by")
+  version     BigInt    @default(0)
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  column      BoardColumn  @relation(fields: [columnId], references: [id], onDelete: Cascade)
+  board       Board        @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  createdBy   User         @relation("TaskCreator", fields: [createdById], references: [id])
+  assignees   User[]       @relation("TaskAssignees")
+  comments    Comment[]
+  attachments Attachment[]
+  labels      Label[]      @relation("TaskLabels")
+
+  @@map("tasks")
+}
+
+model Comment {
+  id        BigInt   @id @default(autoincrement())
+  taskId    BigInt   @map("task_id")
+  authorId  BigInt   @map("author_id")
+  content   String   @db.Text
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  task   Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  author User @relation(fields: [authorId], references: [id])
+
+  @@map("comments")
+}
+
+model Attachment {
+  id           BigInt   @id @default(autoincrement())
+  taskId       BigInt   @map("task_id")
+  uploadedById BigInt   @map("uploaded_by")
+  fileName     String   @map("file_name") @db.VarChar(255)
+  objectKey    String   @map("object_key") @db.VarChar(512)
+  contentType  String?  @map("content_type") @db.VarChar(128)
+  sizeBytes    BigInt?  @map("size_bytes")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  task       Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  uploadedBy User @relation(fields: [uploadedById], references: [id])
+
+  @@map("attachments")
+}
+
+model Label {
+  id      BigInt @id @default(autoincrement())
+  boardId BigInt @map("board_id")
+  name    String @db.VarChar(50)
+  color   String @db.VarChar(7)
+
+  board Board  @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  tasks Task[] @relation("TaskLabels")
+
+  @@map("labels")
+}
+
+model Notification {
+  id          BigInt   @id @default(autoincrement())
+  userId      BigInt   @map("user_id")
+  type        String   @db.VarChar(30)
+  message     String
+  read        Boolean  @default(false)
+  workspaceId BigInt?  @map("workspace_id")
+  boardId     BigInt?  @map("board_id")
+  taskId      BigInt?  @map("task_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
+}
+
+model ActivityLog {
+  id          BigInt   @id @default(autoincrement())
+  workspaceId BigInt   @map("workspace_id")
+  boardId     BigInt?  @map("board_id")
+  taskId      BigInt?  @map("task_id")
+  actorId     BigInt   @map("actor_id")
+  action      String   @db.VarChar(80)
+  metadata    String?  @db.JsonB
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@map("activity_logs")
+}
+
+model TaskAssignee {
+  taskId BigInt @map("task_id")
+  userId BigInt @map("user_id")
+
+  @@id([taskId, userId])
+  @@map("task_assignees")
+}
+
+model TaskLabel {
+  taskId  BigInt @map("task_id")
+  labelId BigInt @map("label_id")
+
+  @@id([taskId, labelId])
+  @@map("task_labels")
+}

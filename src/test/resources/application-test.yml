@@ -1,0 +1,16 @@
+spring:
+  data:
+    redis:
+      host: localhost
+      port: 6370   # testlerde gerçek Redis yok, lazy-connect ile başlar
+  jpa:
+    show-sql: false
+
+app:
+  storage:
+    type: local
+
+logging:
+  level:
+    root: WARN
+    com.example.taskman: INFO
